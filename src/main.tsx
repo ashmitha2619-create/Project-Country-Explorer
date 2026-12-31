@@ -25,4 +25,4 @@ function Layout() {
     </Routes></main>
   </>;
 }
-createRoot(document.getElementById('root')).render(<BrowserRouter><Providers><Layout /></Providers></BrowserRouter>);
+createRoot(document.getElementById('root')!).render(<BrowserRouter><Providers><Layout /></Providers></BrowserRouter>);

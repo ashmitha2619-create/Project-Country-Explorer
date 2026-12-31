@@ -1,3 +1,4 @@
+import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth, useCountries, useFavorites } from '../context/contexts';
@@ -7,9 +8,11 @@ export function Detail() {
   const { code } = useParams();
   const { countries, loading } = useCountries();
   const c = countries.find(x => x.code === code);
+  const favError = useFavorites().error;
   if (loading) return <p>Loading…</p>;
   if (!c) return <p>No country has the code {code}.</p>;
   return <div className="detail"><CountryCard country={c} /><div>
+    {favError && <p role="alert">{favError}</p>}
     <p>Languages: {c.languages.join(', ') || 'None'}</p>
     <p>Currencies: {c.currencies.join(', ') || 'None'}</p>
     <p>Area: {c.area.toLocaleString()} km²</p>
@@ -36,7 +39,7 @@ export function Favorites() {
   if (error) return <p role="alert">{error}</p>;
   if (!list.length) return <p>No favourites yet. <Link to="/">Pick a country</Link>.</p>;
   return <ul>{list.map(f => <li key={f.id}>
-    <form className="filters" onSubmit={e => { e.preventDefault(); update({ ...f, note: e.target.note.value.trim() }); }}>
+    <form className="filters" onSubmit={e => { e.preventDefault(); update({ ...f, note: String(new FormData(e.currentTarget).get('note')).trim() }); }}>
       <Link to={`/country/${f.code}`}>{countries.find(c => c.code === f.code)?.name ?? f.code}</Link>
       <label>Note<input name="note" defaultValue={f.note} maxLength={100} /></label>
       <button>Save note</button><button type="button" onClick={() => remove(f.id)}>Remove</button>
@@ -48,7 +51,7 @@ export function Login() {
   const [error, setError] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
-  const submit = e => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     if (name.trim().length < 3) return setError('Enter at least 3 characters.');
     login(name.trim()); navigate('/');

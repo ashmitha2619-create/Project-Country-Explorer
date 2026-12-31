@@ -1,7 +1,8 @@
+import type { Country } from '../types';
 import { Link } from 'react-router-dom';
 import { useFavorites } from '../context/contexts';
 import { Can } from './access';
-export default function CountryCard({ country: c }) {
+export default function CountryCard({ country: c }: { country: Country }) {
   const { list, add, remove } = useFavorites();
   const fav = list.find(f => f.code === c.code);
   return <article>
