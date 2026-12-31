@@ -47,14 +47,15 @@ export function Favorites() {
 }
 
 export function Login() {
-  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (name.trim().length < 3) return setError('Enter at least 3 characters.');
-    login(name.trim()); navigate('/');
+    const value = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return setError('Enter a valid email address.');
+    login(value); navigate('/');
   };
-  return <form onSubmit={submit} className="filters"><label>Your name<input value={name} onChange={e => setName(e.target.value)} /></label><button>Log in</button>{error && <p role="alert">{error}</p>}</form>;
+  return <form onSubmit={submit} noValidate className="filters"><label>Email<input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label><button>Log in</button>{error && <p role="alert">{error}</p>}</form>;
 }
