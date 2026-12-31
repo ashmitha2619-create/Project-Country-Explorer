@@ -1,8 +1,3 @@
 import js from '@eslint/js';
-import globals from 'globals';
-import react from 'eslint-plugin-react';
-export default [js.configs.recommended, {
-  files: ['src/**/*.{js,jsx}'], plugins: { react },
-  languageOptions: { globals: globals.browser, parserOptions: { ecmaFeatures: { jsx: true } } },
-  rules: { 'react/jsx-uses-vars': 'error' }
-}];
+import tseslint from 'typescript-eslint';
+export default tseslint.config({ files: ['src/**/*.{ts,tsx}'], extends: [js.configs.recommended, ...tseslint.configs.recommended] });
