@@ -2,7 +2,27 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import type { Country, Favorite, Permission, Role, User } from '../types';
 import axios from 'axios';
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001', timeout: 5000 });
+const server = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001', timeout: 5000 });
+const remote = {
+  list: async (user: string) => (await server.get<Favorite[]>('/favorites', { params: { user } })).data,
+  add: async (fav: Omit<Favorite, 'id'>) => (await server.post<Favorite>('/favorites', fav)).data,
+  update: async (item: Favorite) => (await server.put<Favorite>(`/favorites/${item.id}`, item)).data,
+  remove: async (id: number) => { await server.delete(`/favorites/${id}`); },
+};
+
+const read = (): Favorite[] => {
+  try { return JSON.parse(localStorage.getItem('favorites') ?? '[]'); } catch { return []; }
+};
+const write = (items: Favorite[]) => localStorage.setItem('favorites', JSON.stringify(items));
+const local: typeof remote = {
+  list: async user => read().filter(f => f.user === user),
+  add: async fav => { const item = { ...fav, id: Date.now() }; write([...read(), item]); return item; },
+  update: async item => { write(read().map(f => f.id === item.id ? item : f)); return item; },
+  remove: async id => write(read().filter(f => f.id !== id)),
+};
+
+// Live site without an API server: save in this browser. Local dev: use JSON Server.
+const api = import.meta.env.PROD && !import.meta.env.VITE_API_URL ? local : remote;
 export const permissions: Record<Role, Permission[]> = { guest: ['view'], user: ['view', 'favorite'] };
 
 function useLocalStorage<T>(key: string, initial: T) {
@@ -54,18 +74,18 @@ export function Providers({ children }: { children: ReactNode }) {
 
   const run = useCallback(async (task: () => Promise<void>) => {
     try { setError(''); await task(); }
-    catch { setError('Could not reach the favourites server. Start it with npm run api.'); }
+    catch { setError('Could not load or save favourites. Please try again.'); }
   }, []);
   useEffect(() => {
     dispatch({ type: 'load', items: [] });
-    if (user) run(async () => dispatch({ type: 'load', items: (await api.get<Favorite[]>('/favorites', { params: { user: user.name } })).data }));
+    if (user) run(async () => dispatch({ type: 'load', items: await api.list(user.name) }));
   }, [user, run]);
 
   const favorites = useMemo(() => ({
     list, error,
-    add: (code: string) => run(async () => dispatch({ type: 'add', item: (await api.post<Favorite>('/favorites', { code, user: user!.name, note: '' })).data })),
-    update: (item: Favorite) => run(async () => dispatch({ type: 'update', item: (await api.put<Favorite>(`/favorites/${item.id}`, item)).data })),
-    remove: (id: number) => run(async () => { await api.delete(`/favorites/${id}`); dispatch({ type: 'remove', id }); })
+    add: (code: string) => run(async () => dispatch({ type: 'add', item: await api.add({ code, user: user!.name, note: '' }) })),
+    update: (item: Favorite) => run(async () => dispatch({ type: 'update', item: await api.update(item) })),
+    remove: (id: number) => run(async () => { await api.remove(id); dispatch({ type: 'remove', id }); })
   }), [list, error, user, run]);
 
   const auth: AuthValue = { user, role: user ? 'user' : 'guest', login: (name: string) => setUser({ name }), logout: () => setUser(null) };
